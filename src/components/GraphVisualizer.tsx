@@ -130,12 +130,8 @@ export default function GraphVisualizer() {
           </span>
         </h1>
         <p className="mt-2 text-sm md:text-base text-[#a4b1cd] max-w-3xl">
-          Paste an edge list to render a graph, then paste (or pick) an
-          algorithm and step through it interactively. Use{" "}
-          <code className="rounded bg-[#111827] px-1.5 py-0.5 text-[#c5d0ea]">
-            trace.commit()
-          </code>{" "}
-          in your code to define pause points.
+          Paste an edge list to render an interactive graph, then step through
+          BFS, DFS, Dijkstra, or your own algorithm one iteration at a time.
         </p>
       </header>
 
