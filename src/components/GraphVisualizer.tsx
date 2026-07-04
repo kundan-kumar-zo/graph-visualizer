@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { parseGraphInput } from "@/lib/parseGraph";
+import { parseGraphInput, hasCycle } from "@/lib/parseGraph";
 import { runAlgorithm, type TraceFrame } from "@/lib/algorithm";
 import { DEFAULT_ALGORITHM_CODE } from "@/lib/algorithmExamples";
 import AlgorithmPanel from "./AlgorithmPanel";
@@ -86,6 +86,11 @@ export default function GraphVisualizer() {
     const { graph, error } = parseGraphInput(input);
     return { graph, error };
   }, [input]);
+
+  const cycleDetected = useMemo(
+    () => (graph ? hasCycle(graph, directed) : false),
+    [graph, directed],
+  );
 
   useEffect(() => {
     if (!canvasHostRef.current) return;
@@ -196,6 +201,7 @@ export default function GraphVisualizer() {
                 onDirectedChange={setDirected}
                 error={error}
                 graph={graph}
+                cycleDetected={cycleDetected}
               />
             ) : (
               <AlgorithmPanel
@@ -295,6 +301,7 @@ function GraphInputPanel({
   onDirectedChange,
   error,
   graph,
+  cycleDetected,
 }: {
   input: string;
   onInputChange: (s: string) => void;
@@ -302,6 +309,7 @@ function GraphInputPanel({
   onDirectedChange: (b: boolean) => void;
   error: string | null;
   graph: ReturnType<typeof parseGraphInput>["graph"];
+  cycleDetected: boolean;
 }) {
   return (
     <>
@@ -332,6 +340,13 @@ function GraphInputPanel({
             <Badge>{graph.edges.length} edges</Badge>
             <Badge accent>{graph.weighted ? "Weighted" : "Unweighted"}</Badge>
             <Badge accent>{directed ? "Directed" : "Undirected"}</Badge>
+            {cycleDetected ? (
+              <Badge tone="warn" title="Run the Cycles algorithm to see them highlighted">
+                Contains cycles
+              </Badge>
+            ) : (
+              <Badge tone="ok">Acyclic</Badge>
+            )}
           </div>
         ) : null}
       </div>
@@ -380,18 +395,27 @@ function GraphInputPanel({
 function Badge({
   children,
   accent = false,
+  tone,
+  title,
 }: {
   children: React.ReactNode;
   accent?: boolean;
+  tone?: "ok" | "warn";
+  title?: string;
 }) {
+  const base = "rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider";
+  let cls: string;
+  if (tone === "warn") {
+    cls = `${base} border-amber-400/40 bg-amber-400/10 text-amber-300`;
+  } else if (tone === "ok") {
+    cls = `${base} border-emerald-400/30 bg-emerald-400/10 text-emerald-300`;
+  } else if (accent) {
+    cls = `${base} border-[#7c9cff]/40 bg-[#7c9cff]/10 text-[#b6c4ff]`;
+  } else {
+    cls = `${base} border-[#26314e] bg-[#111827] text-[#a4b1cd]`;
+  }
   return (
-    <span
-      className={
-        accent
-          ? "rounded-full border border-[#7c9cff]/40 bg-[#7c9cff]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#b6c4ff]"
-          : "rounded-full border border-[#26314e] bg-[#111827] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#a4b1cd]"
-      }
-    >
+    <span className={cls} title={title}>
       {children}
     </span>
   );

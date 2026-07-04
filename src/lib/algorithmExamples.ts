@@ -140,6 +140,96 @@ trace.exit();
 trace.commit('Dijkstra complete — labels show shortest distance from start');
 `;
 
+const CYCLES = `// Cycle Detection (DFS) — highlights every cycle in the graph
+// Works for both directed and undirected graphs.
+//  - Undirected: a cycle is any visited non-parent neighbour
+//  - Directed:   a cycle is a neighbour that's still on the DFS stack
+
+const visited = new Set();
+const onStack = new Set();
+const parent = new Map();
+let cycleCount = 0;
+
+// Walk parent pointers from \`u\` back until we hit \`v\`, returning the
+// full path [v, ..., u]. If we run off the top of the tree before
+// finding v, the edge is a forward/cross edge (only possible in
+// directed graphs) and we return null.
+function reconstructCycle(u, v) {
+  const path = [u];
+  let cur = u;
+  while (cur !== v) {
+    const p = parent.get(cur);
+    if (p === null || p === undefined) return null;
+    cur = p;
+    path.push(cur);
+  }
+  return path.reverse();
+}
+
+function dfs(u, from) {
+  visited.add(u);
+  onStack.add(u);
+  parent.set(u, from);
+  trace.enter(u);
+  trace.visit(u);
+  trace.commit(\`Visit \${u}\`);
+
+  for (const { node: v } of graph.adj(u)) {
+    // In undirected graphs, the edge back to our parent isn't a cycle
+    if (!graph.directed && v === from) continue;
+
+    trace.considerEdge(u, v);
+
+    const isCycle = graph.directed ? onStack.has(v) : visited.has(v);
+
+    if (isCycle) {
+      const cycle = reconstructCycle(u, v);
+      if (cycle) {
+        cycleCount++;
+        // Flash the closing back-edge red, then also markEdge it so it
+        // persists as part of the highlighted cycle after this step.
+        trace.rejectEdge(u, v);
+        trace.markEdge(u, v);
+        // Highlight every edge along the cycle body
+        for (let i = 0; i < cycle.length - 1; i++) {
+          trace.markEdge(cycle[i], cycle[i + 1]);
+        }
+        trace.setVar('cycle_' + cycleCount, cycle.concat([v]));
+        trace.commit(\`Cycle #\${cycleCount}: \${cycle.join(' → ')} → \${v}\`);
+      } else {
+        trace.commit(\`\${v} visited (cross edge, not a cycle)\`);
+      }
+    } else if (!visited.has(v)) {
+      trace.markEdge(u, v);
+      trace.commit(\`Descend \${u} → \${v}\`);
+      dfs(v, u);
+      trace.enter(u);
+      trace.commit(\`Backtrack to \${u}\`);
+    }
+  }
+
+  onStack.delete(u);
+}
+
+// Start from the chosen start node, then continue with any remaining
+// components in case the graph is disconnected.
+dfs(graph.start, null);
+for (const n of graph.nodes) {
+  if (!visited.has(n)) dfs(n, null);
+}
+
+trace.exit();
+if (cycleCount === 0) {
+  trace.commit('No cycles found — the graph is acyclic');
+} else {
+  trace.setVar('total_cycles', cycleCount);
+  trace.commit(
+    \`Done — found \${cycleCount} cycle\${cycleCount === 1 ? '' : 's'}; \` +
+      \`all cycle edges highlighted\`,
+  );
+}
+`;
+
 const CONNECTED_COMPONENTS = `// Find and label connected components (undirected)
 const visited = new Set();
 let component = 0;
@@ -203,6 +293,13 @@ export const ALGORITHM_EXAMPLES: AlgorithmExample[] = [
     hint: "Shortest path from node 0",
     worksWith: "weighted",
     code: DIJKSTRA,
+  },
+  {
+    id: "cycles",
+    label: "Cycles",
+    hint: "Highlight every cycle in the graph",
+    worksWith: "any",
+    code: CYCLES,
   },
   {
     id: "components",

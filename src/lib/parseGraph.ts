@@ -164,3 +164,61 @@ function coerce(token: string): string | number {
   const asNumber = Number(token);
   return Number.isFinite(asNumber) && token !== "" ? asNumber : token;
 }
+
+/**
+ * Cheap yes/no cycle detection. Runs in O(V + E).
+ *  - Any self-loop (a→a) is a cycle.
+ *  - Directed: DFS with recursion stack. A back-edge to a node still on
+ *    the current DFS path is a cycle.
+ *  - Undirected: Union-Find. Any edge whose endpoints are already in the
+ *    same component (including parallel edges) closes a cycle.
+ *
+ * Note: this counts *presence*, not the number of cycles. Enumerating
+ * every cycle in a general graph is NP-hard; leave that to the
+ * "Cycles" algorithm preset which finds them incrementally during DFS.
+ */
+export function hasCycle(graph: ParsedGraph, directed: boolean): boolean {
+  for (const e of graph.edges) {
+    if (e.source === e.target) return true;
+  }
+
+  if (directed) {
+    const adj = new Map<string, string[]>();
+    for (const id of graph.nodes) adj.set(id, []);
+    for (const e of graph.edges) adj.get(e.source)?.push(e.target);
+
+    const visited = new Set<string>();
+    const onStack = new Set<string>();
+    const dfs = (u: string): boolean => {
+      visited.add(u);
+      onStack.add(u);
+      for (const v of adj.get(u) ?? []) {
+        if (onStack.has(v)) return true;
+        if (!visited.has(v) && dfs(v)) return true;
+      }
+      onStack.delete(u);
+      return false;
+    };
+    for (const n of graph.nodes) {
+      if (!visited.has(n) && dfs(n)) return true;
+    }
+    return false;
+  }
+
+  // Undirected: Union-Find catches parallel edges as cycles too.
+  const parent = new Map<string, string>();
+  for (const id of graph.nodes) parent.set(id, id);
+  const find = (x: string): string => {
+    let cur = x;
+    // Path compression is nice but not needed for the small graphs we handle.
+    while (parent.get(cur) !== cur) cur = parent.get(cur) as string;
+    return cur;
+  };
+  for (const e of graph.edges) {
+    const ra = find(e.source);
+    const rb = find(e.target);
+    if (ra === rb) return true;
+    parent.set(ra, rb);
+  }
+  return false;
+}
