@@ -195,6 +195,11 @@ export default function GraphCanvas({
     simRef.current = sim;
 
     // ---- Links ----
+    // Set default styling (including marker-end for directed graphs) here so
+    // arrows are visible as soon as the DOM is created — even if the
+    // frame-styling effect below doesn't run because there's no active
+    // algorithm. The frame effect will overwrite these for visited /
+    // highlighted / rejected states.
     const linkSel = linkG
       .selectAll<SVGPathElement, Link>("path")
       .data(links)
@@ -203,7 +208,8 @@ export default function GraphCanvas({
       .attr("fill", "none")
       .attr("stroke", COLOR.edge)
       .attr("stroke-opacity", 0.75)
-      .attr("stroke-width", 1.75);
+      .attr("stroke-width", 1.75)
+      .attr("marker-end", directed ? "url(#arrow)" : null);
     linkSelRef.current = linkSel;
 
     // ---- Weight labels (only for weighted graphs) ----
