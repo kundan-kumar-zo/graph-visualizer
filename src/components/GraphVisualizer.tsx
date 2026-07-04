@@ -50,6 +50,7 @@ export default function GraphVisualizer() {
   const [playing, setPlaying] = useState<boolean>(false);
   const [speed, setSpeed] = useState<number>(3);
   const [runError, setRunError] = useState<string | null>(null);
+  const [startNode, setStartNode] = useState<string>("");
 
   const [canvasSize, setCanvasSize] = useState<{ w: number; h: number }>({
     w: 800,
@@ -95,13 +96,25 @@ export default function GraphVisualizer() {
     setRunError(null);
   }, [graphKey]);
 
+  // Keep the start-node selection valid whenever the graph changes.
+  // If the previously selected id no longer exists, fall back to the first node.
+  useEffect(() => {
+    if (!graph || graph.nodes.length === 0) {
+      if (startNode !== "") setStartNode("");
+      return;
+    }
+    if (!graph.nodes.includes(startNode)) {
+      setStartNode(graph.nodes[0]);
+    }
+  }, [graph, startNode]);
+
   const runCode = useCallback(() => {
     if (!graph) {
       setRunError("Fix the graph input before running an algorithm.");
       setFrames([]);
       return;
     }
-    const result = runAlgorithm(code, graph, directed);
+    const result = runAlgorithm(code, graph, directed, startNode);
     setRunError(result.error);
     setFrames(result.frames);
     setFrameIndex(0);
@@ -110,7 +123,7 @@ export default function GraphVisualizer() {
     } else {
       setPlaying(false);
     }
-  }, [code, graph, directed]);
+  }, [code, graph, directed, startNode]);
 
   const clearRun = useCallback(() => {
     setFrames([]);
@@ -170,6 +183,9 @@ export default function GraphVisualizer() {
                 frameCount={frames.length}
                 weighted={graph?.weighted ?? false}
                 hasFrames={frames.length > 0}
+                nodes={graph?.nodes ?? []}
+                startNode={startNode}
+                onStartNodeChange={setStartNode}
               />
             )}
 
@@ -210,6 +226,7 @@ export default function GraphVisualizer() {
                     width={canvasSize.w}
                     height={canvasSize.h}
                     frame={currentFrame}
+                    startNode={startNode}
                   />
                   <VisitedPanel frame={currentFrame} />
                 </>

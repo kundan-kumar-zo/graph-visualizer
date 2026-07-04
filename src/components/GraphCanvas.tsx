@@ -24,7 +24,15 @@ interface Props {
   width: number;
   height: number;
   frame?: TraceFrame | null;
+  /** Node id chosen in the Algorithm panel as the start of traversal. */
+  startNode?: string | null;
 }
+
+// How far to pull the endpoint back from the target-node center so the
+// arrow head sits on the circle's edge instead of vanishing under the
+// filled node. A little extra gap for directed graphs (to clear the
+// arrow head itself); tiny gap for undirected (cosmetic).
+const ARROW_GAP = 6;
 
 interface Node extends SimulationNodeDatum {
   id: string;
@@ -51,6 +59,7 @@ const COLOR = {
   nodeCurrentFill: "#5eead4",
   nodeCurrentStroke: "#a7f3d0",
   nodeCurrentText: "#0b0f1a",
+  nodeStartStroke: "#facc15",
   edge: "#5b6a94",
   edgeVisited: "#7c9cff",
   edgeHighlight: "#facc15",
@@ -67,7 +76,14 @@ const COLOR = {
   annotationText: "#5eead4",
 };
 
-export default function GraphCanvas({ graph, directed, width, height, frame }: Props) {
+export default function GraphCanvas({
+  graph,
+  directed,
+  width,
+  height,
+  frame,
+  startNode,
+}: Props) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const simRef = useRef<Simulation<Node, Link> | null>(null);
   const nodeSelRef = useRef<Selection<SVGGElement, Node, SVGGElement, unknown> | null>(null);
@@ -131,11 +147,15 @@ export default function GraphCanvas({ graph, directed, width, height, frame }: P
         .append("marker")
         .attr("id", spec.id)
         .attr("viewBox", "0 -5 10 10")
-        .attr("refX", 10)
+        .attr("refX", 8)
         .attr("refY", 0)
-        .attr("markerWidth", 6)
-        .attr("markerHeight", 6)
+        .attr("markerWidth", 8)
+        .attr("markerHeight", 8)
         .attr("orient", "auto")
+        // Draw arrows at absolute pixel size, not multiplied by stroke width,
+        // so the head stays visible regardless of edge state (thin default
+        // vs. thicker visited/highlight edges).
+        .attr("markerUnits", "userSpaceOnUse")
         .append("path")
         .attr("d", "M0,-5L10,0L0,5")
         .attr("fill", spec.color);
@@ -238,6 +258,18 @@ export default function GraphCanvas({ graph, directed, width, height, frame }: P
       .attr("stroke-width", 2)
       .attr("opacity", 0);
 
+    // Static "start node" indicator — shown when no algorithm is running so
+    // the user can see which node the next Run will start from.
+    nodeSel
+      .append("circle")
+      .attr("class", "graph-node-start")
+      .attr("r", NODE_RADIUS + 5)
+      .attr("fill", "none")
+      .attr("stroke", COLOR.nodeStartStroke)
+      .attr("stroke-width", 2)
+      .attr("stroke-dasharray", "3 3")
+      .attr("opacity", 0);
+
     nodeSel
       .append("text")
       .attr("class", "graph-node-text")
@@ -305,7 +337,7 @@ export default function GraphCanvas({ graph, directed, width, height, frame }: P
 
     // ---- Tick ----
     sim.on("tick", () => {
-      linkSel.attr("d", (d) => linkPath(d));
+      linkSel.attr("d", (d) => linkPath(d, directed));
 
       if (graph.weighted) {
         linkLabelText
@@ -387,6 +419,13 @@ export default function GraphCanvas({ graph, directed, width, height, frame }: P
         d.id === current ? "graph-node-pulse graph-node-pulse--active" : "graph-node-pulse",
       );
 
+    // Start-node ring: visible only when no algorithm frame is active
+    // (i.e. before the first Run or after Clear).
+    const showStart = !frame && startNode;
+    nodeSel
+      .select<SVGCircleElement>("circle.graph-node-start")
+      .attr("opacity", (d) => (showStart && d.id === startNode ? 1 : 0));
+
     // Edges — compute state once per link, then apply all attrs.
     const edgeStateCache = new Map<Link, EdgeVisualState>();
     const stateFor = (d: Link): EdgeVisualState => {
@@ -428,7 +467,7 @@ export default function GraphCanvas({ graph, directed, width, height, frame }: P
       }
       group.attr("opacity", 1);
     });
-  }, [frame]);
+  }, [frame, startNode]);
 
   return (
     <svg
@@ -504,7 +543,7 @@ function edgeState(
   };
 }
 
-function linkPath(d: Link): string {
+function linkPath(d: Link, directed: boolean): string {
   const source = d.source as Node;
   const target = d.target as Node;
   const sx = source.x ?? 0;
@@ -521,8 +560,14 @@ function linkPath(d: Link): string {
     return `M ${x1} ${y1} C ${sx - r} ${sy - r * 2.2}, ${sx + r} ${sy - r * 2.2}, ${x2} ${y2}`;
   }
 
+  // Pull the target endpoint back so the arrow head sits on the circle's
+  // edge (or in the undirected case, so the line just doesn't disappear
+  // under the node fill).
+  const pullback = NODE_RADIUS + (directed ? ARROW_GAP : 0);
+
   if (d.parallelCount <= 1) {
-    return `M ${sx} ${sy} L ${tx} ${ty}`;
+    const { x: ex, y: ey } = shortenAlong(sx, sy, tx, ty, pullback);
+    return `M ${sx} ${sy} L ${ex} ${ey}`;
   }
 
   const dx = tx - sx;
@@ -538,7 +583,31 @@ function linkPath(d: Link): string {
   const ny = dx / dist;
   const cx = mx + nx * offset;
   const cy = my + ny * offset;
-  return `M ${sx} ${sy} Q ${cx} ${cy} ${tx} ${ty}`;
+  // Tangent of a quadratic curve at t=1 points from the control point to
+  // the endpoint. Shortening along that direction keeps the arrow tip
+  // aligned with the curve.
+  const { x: ex, y: ey } = shortenAlong(cx, cy, tx, ty, pullback);
+  return `M ${sx} ${sy} Q ${cx} ${cy} ${ex} ${ey}`;
+}
+
+/**
+ * Return a new endpoint moved from `(endX, endY)` back toward `(refX, refY)`
+ * by `pullback` pixels. If the two points are too close, returns the
+ * original endpoint unchanged.
+ */
+function shortenAlong(
+  refX: number,
+  refY: number,
+  endX: number,
+  endY: number,
+  pullback: number,
+): { x: number; y: number } {
+  const dx = endX - refX;
+  const dy = endY - refY;
+  const dist = Math.hypot(dx, dy);
+  if (dist <= pullback + 1) return { x: endX, y: endY };
+  const t = (dist - pullback) / dist;
+  return { x: refX + dx * t, y: refY + dy * t };
 }
 
 function labelPos(d: Link): { x: number; y: number } {

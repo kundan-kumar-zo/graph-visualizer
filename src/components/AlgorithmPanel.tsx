@@ -12,6 +12,9 @@ interface Props {
   frameCount: number;
   weighted: boolean;
   hasFrames: boolean;
+  nodes: string[];
+  startNode: string;
+  onStartNodeChange: (id: string) => void;
 }
 
 export default function AlgorithmPanel({
@@ -23,6 +26,9 @@ export default function AlgorithmPanel({
   frameCount,
   weighted,
   hasFrames,
+  nodes,
+  startNode,
+  onStartNodeChange,
 }: Props) {
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -48,14 +54,34 @@ export default function AlgorithmPanel({
   return (
     <div className="flex flex-col gap-3">
       <div className="rounded-xl border border-[#1f2a44] bg-[#0f1524] p-4 shadow-lg">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <label
             htmlFor="algorithm-code"
             className="block text-xs font-semibold uppercase tracking-wider text-[#94a3d0]"
           >
             Algorithm (JavaScript)
           </label>
-          <div className="flex gap-1.5">
+          <div className="flex items-center gap-1.5">
+            <label className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-[#94a3d0]">
+              <span>Start</span>
+              <select
+                value={startNode}
+                onChange={(e) => onStartNodeChange(e.target.value)}
+                disabled={nodes.length === 0}
+                className="rounded-md border border-[#26314e] bg-[#111827] px-1.5 py-0.5 font-mono text-xs text-[#e6edf7] outline-none focus:border-[#7c9cff] focus:ring-1 focus:ring-[#7c9cff]/40 disabled:opacity-40"
+                title="Which node the built-in presets treat as the start (available as graph.start)"
+              >
+                {nodes.length === 0 ? (
+                  <option value="">—</option>
+                ) : (
+                  nodes.map((id) => (
+                    <option key={id} value={id}>
+                      {id}
+                    </option>
+                  ))
+                )}
+              </select>
+            </label>
             {hasFrames ? (
               <button
                 onClick={onStop}
@@ -147,6 +173,11 @@ export default function AlgorithmPanel({
               </li>
               <li>
                 <code>graph.weight(a, b)</code> — edge weight (Infinity if none)
+              </li>
+              <li>
+                <code>graph.start</code> — the node chosen in the{" "}
+                <span className="text-[#b6c4ff]">Start</span> selector above
+                (falls back to the first node)
               </li>
               <li>
                 <code>graph.hasEdge(a, b)</code> · <code>graph.directed</code> ·{" "}

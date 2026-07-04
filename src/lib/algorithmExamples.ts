@@ -7,8 +7,8 @@ export interface AlgorithmExample {
   code: string;
 }
 
-const BFS = `// Breadth-First Search from graph.nodes[0]
-const start = graph.nodes[0];
+const BFS = `// Breadth-First Search from the chosen start node
+const start = graph.start;
 const visited = new Set();
 const queue = [start];
 
@@ -53,7 +53,7 @@ trace.setVar('queue', queue);
 trace.commit('BFS complete — every reachable node visited');
 `;
 
-const DFS = `// Depth-First Search (recursive) from graph.nodes[0]
+const DFS = `// Depth-First Search (recursive) from the chosen start node
 const visited = new Set();
 let order = 0;
 
@@ -81,13 +81,13 @@ function dfs(u, parent) {
   }
 }
 
-dfs(graph.nodes[0], null);
+dfs(graph.start, null);
 trace.exit();
 trace.commit('DFS complete');
 `;
 
-const DIJKSTRA = `// Dijkstra's shortest-path from graph.nodes[0]
-const start = graph.nodes[0];
+const DIJKSTRA = `// Dijkstra's shortest-path from the chosen start node
+const start = graph.start;
 const dist = new Map();
 const done = new Set();
 

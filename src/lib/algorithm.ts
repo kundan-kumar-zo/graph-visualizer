@@ -41,6 +41,7 @@ export const MAX_FRAMES = 5000;
  *   graph.edges         Array<{source, target, weight}>
  *   graph.weighted      boolean
  *   graph.directed      boolean
+ *   graph.start         string    // chosen start node (from the UI dropdown)
  *   graph.adj(id)       Array<{node, weight}>    // outgoing (or both if undirected)
  *   graph.hasEdge(a, b) boolean
  *   graph.weight(a, b)  number   (Infinity if no edge; 1 for unweighted)
@@ -50,6 +51,8 @@ export interface GraphHelper {
   edges: Array<{ source: string; target: string; weight: number }>;
   weighted: boolean;
   directed: boolean;
+  /** Start node chosen in the UI. Defaults to the first node if not set. */
+  start: string;
   adj(id: string | number): Array<{ node: string; weight: number }>;
   hasEdge(a: string | number, b: string | number): boolean;
   weight(a: string | number, b: string | number): number;
@@ -95,7 +98,11 @@ const parseEdgeKey = (k: string): [string, string] => {
   return [k.slice(0, i), k.slice(i + 1)];
 };
 
-function buildGraphHelper(graph: ParsedGraph, directed: boolean): GraphHelper {
+function buildGraphHelper(
+  graph: ParsedGraph,
+  directed: boolean,
+  start: string,
+): GraphHelper {
   const adj = new Map<string, Array<{ node: string; weight: number }>>();
   for (const id of graph.nodes) adj.set(id, []);
   for (const e of graph.edges) {
@@ -114,6 +121,7 @@ function buildGraphHelper(graph: ParsedGraph, directed: boolean): GraphHelper {
     })),
     weighted: graph.weighted,
     directed,
+    start,
     adj(id) {
       const list = adj.get(String(id));
       return list ? list.map((x) => ({ ...x })) : [];
@@ -245,6 +253,7 @@ export function runAlgorithm(
   code: string,
   parsedGraph: ParsedGraph,
   directed: boolean,
+  startNode?: string,
 ): RunResult {
   const frames: TraceFrame[] = [];
   const logs: string[] = [];
@@ -259,7 +268,11 @@ export function runAlgorithm(
   };
 
   try {
-    const graph = buildGraphHelper(parsedGraph, directed);
+    const start =
+      startNode && parsedGraph.nodes.includes(startNode)
+        ? startNode
+        : parsedGraph.nodes[0];
+    const graph = buildGraphHelper(parsedGraph, directed, start);
     const trace = buildTrace(state, frames, logs);
     const fn = new Function("graph", "trace", `"use strict";\n${code}`);
     fn(graph, trace);
