@@ -11,31 +11,55 @@ import VisitedPanel from "./VisitedPanel";
 
 const GraphCanvas = dynamic(() => import("./GraphCanvas"), { ssr: false });
 
+// 10-node weighted "network" — two clusters bridged by two weighted edges.
+// Great for Dijkstra: the shortest path from 1 to 10 is 1→3→5→6→8→10
+// (total 14), not the more direct-looking 1→2→4→7→9→10 (total 26).
+const NETWORK_10 =
+  "[[1,2,4],[1,3,2],[2,4,5],[2,5,3],[3,4,7],[3,5,1],[4,7,8],[5,6,2],[6,7,2],[6,8,5],[7,9,3],[8,9,1],[8,10,4],[9,10,6]]";
+
+// 3x3 grid with varied weights — every cell has 4 neighbours (except edges).
+// Shortest 1→9 is 1→2→5→6→9 (weight 12) rather than the symmetric 1→4→7→8→9.
+const GRID_9 =
+  "[[1,2,3],[2,3,4],[4,5,2],[5,6,5],[7,8,1],[8,9,6],[1,4,7],[2,5,3],[3,6,8],[4,7,2],[5,8,4],[6,9,1]]";
+
+// 10-node unweighted "web" with lots of cycles — good for BFS/DFS.
+const WEB_10 =
+  "[[1,2],[1,3],[2,4],[2,5],[3,5],[3,6],[4,7],[5,7],[5,8],[6,8],[7,9],[8,9],[8,10],[9,10]]";
+
 const EXAMPLES: { label: string; value: string; hint: string }[] = [
   {
-    label: "Weighted",
-    value: "[[1,2,2],[1,3,4],[3,4,7],[2,4,1],[4,5,3]]",
-    hint: "5 nodes, weighted edges",
+    label: "Network",
+    value: NETWORK_10,
+    hint: "10 nodes · weighted · Dijkstra-friendly",
   },
   {
-    label: "Unweighted",
-    value: "[[1,2],[1,3],[2,4],[3,4],[4,5],[5,1]]",
-    hint: "Cycle with a chord",
+    label: "Grid",
+    value: GRID_9,
+    hint: "9 nodes · weighted 3×3 grid",
+  },
+  {
+    label: "Web",
+    value: WEB_10,
+    hint: "10 nodes · unweighted · dense",
   },
   {
     label: "Tree",
     value: "[[1,2],[1,3],[2,4],[2,5],[3,6],[3,7]]",
-    hint: "Binary tree, 7 nodes",
+    hint: "7 nodes · binary tree",
   },
   {
-    label: "Dense",
-    value:
-      "[[1,2,3],[1,3,1],[1,4,5],[2,3,2],[2,4,4],[3,4,6],[3,5,2],[4,5,1],[5,6,3],[6,1,7]]",
-    hint: "10 weighted edges",
+    label: "Cycle",
+    value: "[[1,2],[1,3],[2,4],[3,4],[4,5],[5,1]]",
+    hint: "5 nodes · unweighted",
+  },
+  {
+    label: "Small",
+    value: "[[1,2,2],[1,3,4],[3,4,7],[2,4,1],[4,5,3]]",
+    hint: "5 nodes · weighted",
   },
 ];
 
-const DEFAULT_INPUT = "[[1,2,2],[1,3,4],[3,4,7],[2,4,1],[4,5,3]]";
+const DEFAULT_INPUT = NETWORK_10;
 
 type Tab = "graph" | "algorithm";
 
