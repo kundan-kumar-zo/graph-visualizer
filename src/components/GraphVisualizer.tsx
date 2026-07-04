@@ -172,7 +172,7 @@ export default function GraphVisualizer() {
           </span>
         </h1>
         <p className="mt-2 text-sm md:text-base text-[#a4b1cd] max-w-3xl">
-          Paste an edge list to render an interactive graph, then step through
+          Paste an edge list to render and see the magic, then step through
           BFS, DFS, Dijkstra, or your own algorithm one iteration at a time.
         </p>
       </header>
