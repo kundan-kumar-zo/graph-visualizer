@@ -33,10 +33,12 @@ jobs:
         run: npm ci
 
       - name: Build (static export)
+        # STATIC_EXPORT toggles the static-export config in next.config.ts.
         # NEXT_PUBLIC_BASE_PATH must match the repo name so all asset URLs
         # resolve correctly at https://<user>.github.io/<repo>/. If you
         # rename the repo, update this value.
         env:
+          STATIC_EXPORT: "true"
           NEXT_PUBLIC_BASE_PATH: /graph-visualizer
         run: npm run build
 

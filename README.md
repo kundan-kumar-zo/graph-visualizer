@@ -2,7 +2,7 @@
 
 An interactive graph visualizer + algorithm stepper built with Next.js 15, React 19, TypeScript, Tailwind, and `d3-force`. Paste an edge list to see a force-directed graph, then paste (or pick) a JavaScript algorithm and step through it visually — one frame per `trace.commit()`.
 
-**Live demo:** https://\<your-username\>.github.io/graph-visualizer/ *(update after first deploy)*
+**Live demo:** *(add your Vercel URL after first deploy)*
 
 ## Input formats
 
@@ -109,22 +109,38 @@ src/
 
 The algorithm runs on the main thread via `new Function`. That's fine for a local dev tool — you're running your own code — but it means an infinite loop that never calls `trace.commit()` can hang the tab. Loops that do commit are protected by the 5000-frame cap.
 
-## Deploying to GitHub Pages
+## Deployment
 
-The repo ships with a workflow at `.github/workflows/deploy.yml` that builds a static export and publishes it to GitHub Pages on every push to `main`.
+The project supports two deploy modes via environment variables:
 
-**One-time setup** after pushing to GitHub:
+| Mode | When to use | Env vars |
+|---|---|---|
+| **Default** (full Next.js) | Vercel, Cloudflare Pages, Netlify, local dev | *(none)* |
+| **Static export** | GitHub Pages, S3, any static host | `STATIC_EXPORT=true`, `NEXT_PUBLIC_BASE_PATH=/<repo>` |
 
-1. Go to **Settings → Pages** on the repo.
-2. Under **Build and deployment → Source**, pick **GitHub Actions** (not "Deploy from a branch").
-3. Push to `main` (or click **Actions → Deploy to GitHub Pages → Run workflow**).
-4. When the workflow finishes, the URL will appear in the action's summary and under **Settings → Pages**. It'll look like `https://<user>.github.io/graph-visualizer/`.
+The config in `next.config.ts` picks the mode automatically based on `STATIC_EXPORT`.
 
-**If you rename the repo**, update `NEXT_PUBLIC_BASE_PATH` in `.github/workflows/deploy.yml` to match — otherwise assets 404. The env var must equal `/<repo-name>`.
+### Deploy to Vercel (recommended — supports private repos on free tier)
 
-The workflow does:
-- `npm ci` → `next build` with `output: 'export'` → uploads `out/` as a Pages artifact → `actions/deploy-pages` publishes it.
+1. Go to https://vercel.com/signup and sign in with GitHub.
+2. **Add New → Project**, import this repo, click **Deploy**.
+3. That's it. Vercel auto-detects Next.js and gives you a `<project>.vercel.app` URL. Every subsequent `git push` deploys automatically.
 
-### Deploying elsewhere
+No environment variables required. The `next.config.ts` gracefully skips the static-export path when `STATIC_EXPORT` isn't set.
 
-The same static export works on Cloudflare Pages, Netlify, S3, or any static host. For Vercel, you can remove `output: 'export'` from `next.config.ts` to get full Next.js features; Vercel auto-detects and configures the rest.
+### Deploy to GitHub Pages (public repos only on the free plan)
+
+The repo ships with `.github/workflows/deploy.yml`. On push to `main` it runs `next build` with `STATIC_EXPORT=true` and publishes `out/` via GitHub Pages.
+
+**One-time setup:**
+
+1. Make sure the repo is **public** (Pages doesn't work on private repos unless you have GitHub Pro).
+2. **Settings → Pages → Build and deployment → Source** → pick **GitHub Actions**.
+3. Push to `main` (or **Actions → Deploy to GitHub Pages → Run workflow**).
+4. When the workflow finishes, the URL appears under Settings → Pages: `https://<user>.github.io/<repo>/`.
+
+**If you rename the repo**, update `NEXT_PUBLIC_BASE_PATH` in `.github/workflows/deploy.yml` to match — otherwise all asset URLs 404.
+
+### Deploy to Cloudflare Pages / Netlify
+
+Same flow as Vercel — sign in with GitHub, connect the repo, deploy. No env vars needed; both handle a normal Next.js build out of the box.
